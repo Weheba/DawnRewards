@@ -87,6 +87,8 @@ public class ClaimService {
         return switch (claim.result()) {
             case GRANTED -> messages.claimed(claim.day());
             case NOT_ON_DAWN -> messages.notOnDawn();
+            case OFFLINE_UUID -> messages.offlineUuid();
+            case NOT_ON_SERVER -> messages.notOnServer();
             case ON_COOLDOWN -> messages.onCooldown(DurationFormatter.format(timeUntilClaimable(cache.get(player))));
             case DEVICE_ALREADY_USED -> messages.deviceAlreadyUsed();
             case FAILED -> messages.claimFailed();
@@ -129,6 +131,13 @@ public class ClaimService {
      * The reward and its streak stay local; the daily receipt on Dawn only matters for the first claim.
      */
     private @Nullable ClaimResult registerWithDawn(UUID playerId) {
+        if (isOfflineModeUuid(playerId)) {
+            plugin.getLogger().warning("Reward claim of " + playerId + " refused: the server gave this player an offline-mode UUID."
+                    + " Only players with their real Minecraft account UUID can claim (online-mode, a proxy with forwarding,"
+                    + " or a login plugin that keeps premium UUIDs).");
+            return ClaimResult.OFFLINE_UUID;
+        }
+
         RewardClaimResponse response;
         try {
             response = client.claimReward(playerId).join();
@@ -147,8 +156,18 @@ public class ClaimService {
             return ClaimResult.DEVICE_ALREADY_USED;
         }
 
-        // not_on_server until the next heartbeat lists the player, or the credential was rotated.
+        if (response.isNotOnServer()) {
+            plugin.getLogger().info("Dawn refused the reward claim of " + playerId + ": not_on_server. The player must join through"
+                    + " your registered domain, not an IP address, and be in a heartbeat (sent every 15 seconds).");
+            return ClaimResult.NOT_ON_SERVER;
+        }
+
+        plugin.getLogger().warning("Dawn refused the reward claim of " + playerId + ": " + response.reason());
         return ClaimResult.FAILED;
+    }
+
+    private static boolean isOfflineModeUuid(UUID playerId) {
+        return playerId.version() == 3;
     }
 
     private boolean isClaimable(DawnUser user, Instant now) {

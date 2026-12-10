@@ -69,6 +69,7 @@ public class DawnRewards extends JavaPlugin {
 
         rewardNotifier.start();
         heartbeatTask.start();
+        logOfflineModeNotice();
 
         startupComplete = true;
     }
@@ -129,6 +130,15 @@ public class DawnRewards extends JavaPlugin {
             getLogger().severe("Could not load the configuration files: " + e.getMessage());
             return false;
         }
+    }
+
+    private void logOfflineModeNotice() {
+        if (getServer().getOnlineMode()) {
+            return;
+        }
+
+        getLogger().info("online-mode is off: players can only claim rewards if this server sees their real Minecraft account UUID"
+                + " (a proxy with player forwarding, or a login plugin that keeps premium UUIDs). Cracked accounts can't claim.");
     }
 
     private boolean hasPluginToken() {
