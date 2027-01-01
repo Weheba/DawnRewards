@@ -10,6 +10,7 @@ import org.jspecify.annotations.NullMarked;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.regex.Pattern;
 
 @NullMarked
@@ -18,6 +19,7 @@ public class Database {
     private static final String MARIADB_DRIVER = "org.mariadb.jdbc.Driver";
     private static final String SQLITE_DRIVER = "org.sqlite.JDBC";
     private static final Pattern DATABASE_NAME = Pattern.compile("[A-Za-z0-9_$]+");
+    private static final Duration CLOSE_WAIT = Duration.ofSeconds(2);
 
     private final DawnRewards plugin;
 
@@ -51,9 +53,25 @@ public class Database {
         new MigrationRunner(plugin, dataSource, dialect).migrate();
     }
 
+    /**
+     * Closes the connections, and leaves that to a background thread when it takes long: to end a statement that hangs,
+     * the MariaDB driver connects once more, which never ends while the database is out of reach.
+     */
     public void close() {
-        if (!dataSource.isClosed()) {
-            dataSource.close();
+        if (dataSource.isClosed()) {
+            return;
+        }
+
+        var closing = new Thread(dataSource::close, "DawnRewards database close");
+        closing.setDaemon(true);
+        closing.start();
+
+        try {
+            if (!closing.join(CLOSE_WAIT)) {
+                plugin.getLogger().warning("The database did not answer while its connections were being closed");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -48,6 +48,14 @@ public class HeartbeatTask {
         }
     }
 
+    /**
+     * Whether the heartbeats leave this online player out, because the server is too big to report everybody.
+     */
+    public boolean isLeftOut(UUID playerId) {
+        return plugin.getServer().getOnlinePlayers().size() > DawnClient.MAX_ROSTER_SIZE
+                && !plugin.getDawnPlayerTracker().isDawnConnected(playerId);
+    }
+
     private void collectRoster() {
         var tracker = plugin.getDawnPlayerTracker();
         var online = plugin.getServer().getOnlinePlayers().stream()

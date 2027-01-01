@@ -2,6 +2,8 @@ package net.inpvp.dawnrewards.notifications;
 
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.inpvp.dawnrewards.DawnRewards;
+import net.inpvp.dawnrewards.claim.ClaimService;
+import net.inpvp.dawnrewards.dawn.DawnPlayerTracker;
 import net.inpvp.dawnrewards.util.Schedulers;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -14,6 +16,8 @@ import org.jspecify.annotations.Nullable;
 public class RewardNotifier implements Listener {
 
     private static final long TICKS_PER_SECOND = 20;
+    // The client is asked for its cookie on join, so only then is it known whether the player is on Dawn.
+    private static final long JOIN_DELAY_TICKS = (DawnPlayerTracker.LOOKUP_TIMEOUT_SECONDS + 1) * TICKS_PER_SECOND;
 
     private final DawnRewards plugin;
 
@@ -46,7 +50,8 @@ public class RewardNotifier implements Listener {
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         if (plugin.getCfg().getNotifications().isNotifyOnJoin()) {
-            notifyIfReady(event.getPlayer());
+            var player = event.getPlayer();
+            Schedulers.playerLater(plugin, player, () -> notifyIfReady(player), JOIN_DELAY_TICKS);
         }
     }
 
@@ -58,11 +63,12 @@ public class RewardNotifier implements Listener {
     }
 
     private void notifyIfReady(Player player) {
-        if (!plugin.getDawnPlayerTracker().isDawnConnected(player.getUniqueId())) {
+        var playerId = player.getUniqueId();
+        if (ClaimService.isOfflineModeUuid(playerId) || !plugin.getDawnPlayerTracker().isDawnConnected(playerId)) {
             return;
         }
 
-        var user = plugin.getDawnUserCache().get(player.getUniqueId());
+        var user = plugin.getDawnUserCache().get(playerId);
         if (user != null && plugin.getClaimService().isClaimable(user)) {
             player.sendMessage(plugin.getMessages().rewardReady());
         }

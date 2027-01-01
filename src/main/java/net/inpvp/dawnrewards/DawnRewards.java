@@ -84,6 +84,10 @@ public class DawnRewards extends JavaPlugin {
             heartbeatTask.stop();
         }
 
+        if (claimService != null) {
+            claimService.stop();
+        }
+
         if (database != null) {
             database.close();
         }
