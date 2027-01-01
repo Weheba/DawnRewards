@@ -47,9 +47,11 @@ public class DawnClient {
     private final AtomicLong heartbeatSequence = new AtomicLong();
 
     private final String pluginToken;
+    private final String userAgent;
 
-    public DawnClient(String pluginToken) {
+    public DawnClient(String pluginToken, String pluginVersion) {
         this.pluginToken = pluginToken;
+        this.userAgent = "DawnRewards/" + pluginVersion;
     }
 
     public CompletableFuture<ClientPresence> getPresence(UUID playerId) {
@@ -116,7 +118,8 @@ public class DawnClient {
     private HttpRequest.Builder builder(URI uri, boolean authenticated) {
         var builder = HttpRequest.newBuilder(uri)
                 .timeout(REQUEST_TIMEOUT)
-                .header("Accept", "application/json");
+                .header("Accept", "application/json")
+                .header("User-Agent", userAgent);
 
         if (authenticated) {
             builder.header("Authorization", "Bearer " + pluginToken);

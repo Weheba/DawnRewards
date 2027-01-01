@@ -53,7 +53,7 @@ public class DawnRewards extends JavaPlugin {
             return;
         }
 
-        dawnClient = new DawnClient(getCfg().getPluginToken());
+        dawnClient = new DawnClient(getCfg().getPluginToken(), getPluginMeta().getVersion());
         dawnPlayerTracker = new DawnPlayerTracker(this, dawnClient);
         heartbeatTask = new HeartbeatTask(this, dawnClient);
 
