@@ -35,6 +35,27 @@ public final class Schedulers {
         server.getGlobalRegionScheduler().execute(plugin, task);
     }
 
+    /**
+     * Runs on the global region a tick later. Newer Paper versions queue a console command dispatched inside another
+     * command, so the errors it throws can only be caught from outside.
+     */
+    public static void globalNextTick(Plugin plugin, Runnable task) {
+        plugin.getServer().getGlobalRegionScheduler().execute(plugin, task);
+    }
+
+    /**
+     * Runs once console commands dispatched just now, on the global region, have taken effect. On Folia a command that
+     * touches a player hops to their region first. On Paper it is done already.
+     */
+    public static void afterCommands(Plugin plugin, Runnable task) {
+        if (!FOLIA) {
+            task.run();
+            return;
+        }
+
+        plugin.getServer().getGlobalRegionScheduler().runDelayed(plugin, scheduled -> task.run(), 5);
+    }
+
     public static ScheduledTask globalTimer(Plugin plugin, Runnable task, long delayTicks, long periodTicks) {
         return plugin.getServer().getGlobalRegionScheduler()
                 .runAtFixedRate(plugin, scheduled -> task.run(), delayTicks, periodTicks);
@@ -50,6 +71,13 @@ public final class Schedulers {
         }
 
         player.getScheduler().run(plugin, scheduled -> task.run(), null);
+    }
+
+    /**
+     * Runs on the thread that owns the player after a delay. Skipped once the player is gone.
+     */
+    public static void playerLater(Plugin plugin, Player player, Runnable task, long delayTicks) {
+        player.getScheduler().runDelayed(plugin, scheduled -> task.run(), null, delayTicks);
     }
 
     private static boolean classExists(String name) {

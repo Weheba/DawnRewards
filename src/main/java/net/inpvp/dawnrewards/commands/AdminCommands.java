@@ -76,8 +76,11 @@ public class AdminCommands extends BaseCommand {
             return;
         }
 
-        plugin.getClaimService().giveRewards(target.getPlayer(), day);
-        sender.sendMessage(plugin.getMessages().prefixed("<gray>Ran the day <#F97316>" + day + "</#F97316> rewards for <#F97316>" + target.getPlayer().getName() + "</#F97316>."));
+        var player = target.getPlayer();
+        Schedulers.globalNextTick(plugin, () -> plugin.getClaimService().giveRewards(player, day,
+                complete -> sender.sendMessage(plugin.getMessages().prefixed(complete
+                        ? "<gray>Ran the day <#F97316>" + day + "</#F97316> rewards for <#F97316>" + player.getName() + "</#F97316>."
+                        : "<red>Not every day " + day + " reward command for " + player.getName() + " worked, the console says which one."))));
     }
 
     @Subcommand("info")
@@ -117,9 +120,9 @@ public class AdminCommands extends BaseCommand {
         var presence = plugin.getDawnPlayerTracker().getPresence(player.getUniqueId());
 
         sender.sendMessage(messages.prefixed("<white>" + player.getName() + " "
-                + (presence.isDawnConnected() ? "<green>(Eligible)" : "<red>(Ineligible)")));
-        sender.sendMessage(requirement(presence.isCookieValidated(), "Using Dawn Client"));
-        sender.sendMessage(requirement(presence.isPresenceValidated(), "Dawn Session Confirmed"));
+                + (presence.isDawnConnected() ? "<green>(On Dawn)" : "<red>(Not seen on Dawn)")));
+        sender.sendMessage(requirement(presence.isCookieValidated(), "Client Identified As Dawn"));
+        sender.sendMessage(requirement(presence.isPresenceValidated(), "Shown As Playing On Dawn (not needed to claim)"));
     }
 
     private Component requirement(boolean met, String label) {

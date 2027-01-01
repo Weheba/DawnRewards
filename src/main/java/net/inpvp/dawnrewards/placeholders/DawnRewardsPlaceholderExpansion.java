@@ -48,7 +48,8 @@ public class DawnRewardsPlaceholderExpansion extends PlaceholderExpansion {
         }
 
         return switch (params) {
-            case "connected" -> String.valueOf(plugin.getDawnPlayerTracker().isDawnConnected(player.getUniqueId()));
+            // Servers show this to everybody, in the tab list for example.
+            case "connected" -> String.valueOf(plugin.getDawnPlayerTracker().isPubliclyOnDawn(player.getUniqueId()));
             case "reward_ready" -> String.valueOf(plugin.getClaimService().isClaimable(user));
             case "time_remaining" -> DurationFormatter.format(plugin.getClaimService().timeUntilClaimable(user));
             case "streak" -> String.valueOf(user.getCurrentStreak());

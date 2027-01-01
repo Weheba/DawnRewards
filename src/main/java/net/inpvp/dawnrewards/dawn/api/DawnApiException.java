@@ -24,6 +24,10 @@ public class DawnApiException extends RuntimeException {
         return statusCode == 401 || statusCode == 403;
     }
 
+    public boolean isRateLimited() {
+        return statusCode == 429;
+    }
+
     public boolean isRetryable() {
         return statusCode == 429 || statusCode >= 500;
     }

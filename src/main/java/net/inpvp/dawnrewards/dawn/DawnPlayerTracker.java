@@ -14,6 +14,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -24,7 +25,9 @@ import java.util.concurrent.TimeUnit;
 public class DawnPlayerTracker implements Listener {
 
     private static final NamespacedKey COOKIE_KEY = new NamespacedKey("dawn", "client_info");
-    private static final long LOOKUP_TIMEOUT_SECONDS = 3;
+    public static final long LOOKUP_TIMEOUT_SECONDS = 3;
+
+    private static final Duration PUBLIC_PRESENCE_MAX_AGE = Duration.ofMinutes(5);
 
     private final Map<UUID, DawnPlayerPresence> presences = new ConcurrentHashMap<>();
 
@@ -38,6 +41,27 @@ public class DawnPlayerTracker implements Listener {
 
     public boolean isDawnConnected(UUID playerId) {
         return getPresence(playerId).isDawnConnected();
+    }
+
+    /**
+     * Whether other players may be told that this player is on Dawn. An answer older than five minutes is asked for
+     * again in the background, as a player can hide their status while they are on the server.
+     */
+    public boolean isPubliclyOnDawn(UUID playerId) {
+        var presence = getPresence(playerId);
+        if (presence.isCookieValidated() && presence.isOlderThan(PUBLIC_PRESENCE_MAX_AGE)) {
+            refreshPresence(playerId, presence);
+        }
+
+        return presence.isPubliclyOnDawn();
+    }
+
+    /**
+     * Records that Dawn itself named this player's client, for players whom neither the cookie nor the public presence
+     * gives away: those who hide their status and play on a version before 1.20.5.
+     */
+    public void confirmDawn(UUID playerId) {
+        presences.computeIfPresent(playerId, (id, current) -> new DawnPlayerPresence(true, current.isPresenceValidated()));
     }
 
     public DawnPlayerPresence getPresence(UUID playerId) {
@@ -76,6 +100,21 @@ public class DawnPlayerTracker implements Listener {
     @EventHandler
     public void onPlayerConnectionClose(PlayerConnectionCloseEvent event) {
         presences.remove(event.getPlayerUniqueId());
+    }
+
+    private void refreshPresence(UUID playerId, DawnPlayerPresence old) {
+        // Renewing the entry first lets one caller through, and waits another five minutes after a failed lookup.
+        if (!presences.replace(playerId, old, new DawnPlayerPresence(old.isCookieValidated(), old.isPresenceValidated()))) {
+            return;
+        }
+
+        client.getPresence(playerId)
+                .thenAccept(presence -> presences.computeIfPresent(playerId,
+                        (id, current) -> new DawnPlayerPresence(current.isCookieValidated(), presence.onDawn())))
+                .exceptionally(error -> {
+                    plugin.getLogger().fine(() -> "Dawn presence refresh failed for " + playerId + ": " + error.getMessage());
+                    return null;
+                });
     }
 
     private CompletableFuture<Boolean> validatePresence(UUID playerId) {
