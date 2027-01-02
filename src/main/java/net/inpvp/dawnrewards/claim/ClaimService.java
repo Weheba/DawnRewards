@@ -385,7 +385,8 @@ public class ClaimService {
         }
         if (response.isNotOnServer()) {
             plugin.getLogger().info("Dawn refused the reward claim of " + playerId + ": not_on_server. The player must join through"
-                    + " your registered domain, not an IP address, and be in a heartbeat (sent every 15 seconds).");
+                    + " your registered domain, not an IP address, have Hide Location off in Dawn's Social settings, and be in a"
+                    + " heartbeat (sent every 15 seconds).");
             return ClaimResult.NOT_ON_SERVER;
         }
 
